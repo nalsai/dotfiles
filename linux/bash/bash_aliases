@@ -44,22 +44,63 @@ alias dps='docker ps'
 
 function extract () {
   if [ -f $1 ] ; then
-    case $1 in
-      *.tar.bz2)   tar xvjf $1  ;;
-      *.tar.gz)    tar xvzf $1  ;;
-      *.tar.xz)    tar xvf $1   ;;
-      *.bz2)       bunzip2 $1   ;;
-      *.rar)       unrar x $1   ;;
-      *.gz)        gunzip $1    ;;
-      *.tar)       tar xvf $1   ;;
-      *.tbz2)      tar xvjf $1  ;;
-      *.tgz)       tar xvzf $1  ;;
-      *.zip)       unzip $1     ;;
-      *.Z)         uncompress $1;;
-      *.7z)        7z x $1      ;;
-      *)           echo "Extension not recognized, cannot extract $1" ;;
+    local src=$(readlink -f -- "$1")
+    local base=${src##*/}
+    local dir=$base
+    for ext in .tar.gz .tar.bz2 .tar.xz .tgz .tbz2 .tar .zip .rar .7z .bz2 .bz .gz .Z; do
+      if [[ $dir == *"$ext" ]]; then dir=${dir%"$ext"}; break; fi
+    done
+    local target=.
+    if ! _extract_single_top_dir "$src"; then
+      mkdir -p "$dir"
+      target=$dir
+    fi
+    case $src in
+      *.tar.bz2|*.tbz2)  tar xjf "$src" -C "$target" ;;
+      *.tar.gz|*.tgz)    tar xzf "$src" -C "$target" ;;
+      *.tar.xz|*.tar)    tar xf "$src" -C "$target" ;;
+      *.rar)             unrar x "$src" "$target/" ;;
+      *.zip)             unzip -uo "$src" -d "$target" ;;
+      *.gz)              gunzip -c "$src" > "$target/${base%.gz}" ;;
+      *.bz2)             bunzip2 -c "$src" > "$target/${base%.bz2}" ;;
+      *.Z)               uncompress -c "$src" > "$target/${base%.Z}" ;;
+      *.7z)              7za x -o"$target" "$src" ;;
+      *)                 rmdir "$dir" 2>/dev/null
+                         echo "Extension not recognized, cannot extract $1" ;;
     esac
   else
     echo "$1 is not a valid file"
   fi
+}
+
+_extract_single_top_dir () {
+  local listing
+  local awk_7z='
+    /^Path = /       {path=substr($0,8)}
+    /^Attributes = D/{if (path!="") print path "/"; path=""}
+    /^Attributes = / {if (path!="") print path; path=""}'
+  listing=$(case "$src" in
+    *.tar.bz2|*.tbz2|*.tar.gz|*.tgz|*.tar.xz|*.tar) tar tf "$src" ;;
+    *.rar)                                          unrar lb "$src" ;;
+    *.zip)                                          zipinfo -1 "$src" ;;
+    *.7z)                                           7za l -slt "$src" 2>/dev/null | awk "$awk_7z" ;;
+    *)                                              return 1 ;;
+  esac)
+  [ -n "$listing" ] || return 1
+  local entry top count=0 last=
+  declare -A tops=()
+  while IFS= read -r entry; do
+    entry=${entry#./}
+    entry=${entry//\\//}
+    [ -z "$entry" ] && continue
+    last=$entry
+    top=${entry%%/*}
+    tops[$top]=1
+    count=$((count+1))
+  done <<< "$listing"
+  [ $count -ge 1 ] || return 1
+  [ ${#tops[@]} -eq 1 ] || return 1
+  # a lone entry is only a folder if it is listed as one (trailing slash)
+  if [ $count -eq 1 ] && [[ $last != */ ]]; then return 1; fi
+  return 0
 }

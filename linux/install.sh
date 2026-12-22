@@ -219,7 +219,7 @@ FullInstall() {
     org.libreoffice.LibreOffice org.mozilla.firefox
 
   sudo flatpak -y install flathub com.anydesk.Anydesk com.calibre_ebook.calibre com.github.Eloston.UngoogledChromium \
-    com.github.iwalton3.jellyfin-media-player com.github.jeromerobert.pdfarranger com.github.liferooter.textpieces com.github.qarmin.czkawka \
+    com.github.iwalton3.jellyfin-media-player com.github.jeromerobert.pdfarranger com.github.liferooter.textpieces \
     com.mattjakeman.ExtensionManager com.rawtherapee.RawTherapee com.skype.Client com.usebottles.bottles cz.krupkat.Xpano dev.vencord.Vesktop \
     io.github.f3d_app.f3d io.github.Foldex.AdwSteamGtk
 
